@@ -61,6 +61,7 @@ export interface Settings {
   contactEmail?: string;
   welcomePageLayout?: WelcomePageLayout;
   sidebarPosition?: SidebarPosition;
+  configuratorSpacing?: ConfiguratorSpacing;
   productPageTileSize?: ProductPageTileSize;
   productPageDefaultPageSize?: number;
   googleTagManagerContainerId?: string | null;
@@ -83,6 +84,13 @@ export const SidebarPosition = {
   Right: 1,
 } as const;
 export type SidebarPosition = (typeof SidebarPosition)[keyof typeof SidebarPosition];
+
+export const ConfiguratorSpacing = {
+  Standard: 0,
+  Balanced: 1,
+  Compact: 2,
+} as const;
+export type ConfiguratorSpacing = (typeof ConfiguratorSpacing)[keyof typeof ConfiguratorSpacing];
 
 export const ProductPageTileSize = {
   Large: 0,

@@ -36,6 +36,7 @@ export {
   Settings,
   WelcomePageLayout,
   SidebarPosition,
+  ConfiguratorSpacing,
   ProductPageTileSize,
   MaintenanceMessageText,
   AnonymousUploadAcceptedType,
