@@ -407,6 +407,8 @@ export const StepType = {
   ThreeD: 5,
   ThirdParty: 7,
   Cards: 8,
+  TsxViewer: 9,
+  /** @deprecated Use `StepType.TsxViewer`. */
   R3fViewer: 9,
 } as const;
 
