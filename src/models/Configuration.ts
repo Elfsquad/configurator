@@ -408,8 +408,6 @@ export const StepType = {
   ThirdParty: 7,
   Cards: 8,
   TsxViewer: 9,
-  /** @deprecated Use `StepType.TsxViewer`. */
-  R3fViewer: 9,
 } as const;
 
 export type StepType = (typeof StepType)[keyof typeof StepType];
