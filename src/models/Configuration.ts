@@ -407,7 +407,7 @@ export const StepType = {
   ThreeD: 5,
   ThirdParty: 7,
   Cards: 8,
-  R3fViewer: 9,
+  TsxViewer: 9,
 } as const;
 
 export type StepType = (typeof StepType)[keyof typeof StepType];
