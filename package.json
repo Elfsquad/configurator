@@ -1,6 +1,6 @@
 {
   "name": "@elfsquad/configurator",
-  "version": "3.6.21",
+  "version": "3.6.22",
   "description": "",
   "scripts": {
     "test": "jest",
