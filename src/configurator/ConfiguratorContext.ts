@@ -51,9 +51,12 @@ export class ConfiguratorContext extends EventTarget {
     if (
       (_options.authenticationMethod == AuthenticationMethod.ANONYMOUS ||
         _options.authenticationMethod == AuthenticationMethod.ANONYMOUS_AND_USER_LOGIN) &&
-      !_options.tenantId && !_options.tenantDomain
+      !_options.tenantId &&
+      !_options.tenantDomain
     ) {
-      console.error("TenantId or tenantDomain is required when the authentication method is ANONYMOUS.");
+      console.error(
+        "TenantId or tenantDomain is required when the authentication method is ANONYMOUS."
+      );
       return;
     }
 
@@ -448,11 +451,15 @@ export class ConfiguratorContext extends EventTarget {
     try {
       response = await fetch(input);
     } catch (e) {
-      throw new ConfiguratorHttpError(0, e instanceof Error ? e.message : 'Network error', null);
+      throw new ConfiguratorHttpError(0, e instanceof Error ? e.message : "Network error", null);
     }
     if (!response.ok) {
       let body: unknown;
-      try { body = await response.json(); } catch { body = null; }
+      try {
+        body = await response.json();
+      } catch {
+        body = null;
+      }
       throw new ConfiguratorHttpError(response.status, response.statusText, body);
     }
     return response;
