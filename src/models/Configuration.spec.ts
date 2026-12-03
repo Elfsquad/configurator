@@ -100,6 +100,71 @@ describe("configuration", () => {
     expect(lastRequest.method).toBe("PUT");
   });
 
+  it("should send today's updateRequirement body when no shown value is given", async () => {
+    const configuration = await createTestConfiguration();
+
+    mockNextFetchResponse({ id: "test-id" });
+    await configuration.updateRequirement("node_id", true, 1, true, true);
+
+    expect(await lastRequest.text()).toBe(
+      '{"featureModelNodeId":"node_id","isSelection":true,"value":1}'
+    );
+  });
+
+  it("should send the shown value and its unit beside the value", async () => {
+    const configuration = await createTestConfiguration();
+
+    mockNextFetchResponse({ id: "test-id" });
+    await configuration.updateRequirement("node_id", true, 508, false, false, {
+      displayValue: 20,
+      displayUom: "in",
+    });
+
+    expect(await lastRequest.json()).toEqual({
+      featureModelNodeId: "node_id",
+      isSelection: true,
+      value: 508,
+      displayValue: 20,
+      displayUom: "in",
+    });
+  });
+
+  it("should leave displayUom out of the body when the shown value has no unit", async () => {
+    const configuration = await createTestConfiguration();
+
+    mockNextFetchResponse({ id: "test-id" });
+    await configuration.updateRequirement("node_id", true, 508, false, false, {
+      displayValue: 20,
+    });
+
+    const body = await lastRequest.json();
+    expect(body).toEqual({
+      featureModelNodeId: "node_id",
+      isSelection: true,
+      value: 508,
+      displayValue: 20,
+    });
+    expect(body).not.toHaveProperty("displayUom");
+  });
+
+  it("should reject an update whose display unit changed and keep the configuration as it was", async () => {
+    mockNextFetchResponse({ id: "test-id", totalPrice: 123 });
+    const configuration = await configuratorContext.newConfiguration("test");
+
+    mockNextFetchErrorResponse(409, { errorCode: "unit-system.display-unit.changed" });
+    const error = await configuration
+      .updateRequirement("node_id", true, 508, false, false, {
+        displayValue: 20,
+        displayUom: "in",
+      })
+      .catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConfiguratorHttpError);
+    expect(error.status).toBe(409);
+    expect(error.body.errorCode).toBe("unit-system.display-unit.changed");
+    expect(configuration.totalPrice).toBe(123);
+  });
+
   it("should call correct endpoint for updateText", async () => {
     const configuration = await createTestConfiguration();
 

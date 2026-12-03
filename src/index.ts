@@ -26,6 +26,7 @@ export {
   ConfiguratorImage,
   CustomProperties,
   UnitSystem,
+  ShownValue,
 } from "./models/Configuration";
 export { Text, Line, VisibleSteps, Overview, OverviewGroups } from "./models/Overview";
 export { Layout3d, MaterialType, Material } from "./models/Layout3d";

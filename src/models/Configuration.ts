@@ -84,15 +84,33 @@ export class Configuration {
    * resolve conflicts.
    * @param includeSearchbarResults If true, the API will include
    * results in the display type searchbar.
+   * @param shown The value as the user entered it in the unit the feature
+   * is shown in. Sent beside `value`; the API then converts `displayValue`
+   * to the stored unit and ignores `value`. See {@link ShownValue}.
+   *
+   * @example
+   * ```typescript
+   * // The feature stores millimetres and shows inches: 20 in is stored as 508 mm.
+   * await configuration.updateRequirement(feature.id, true, feature.value, false, false, {
+   *   displayValue: 20,
+   *   displayUom: feature.displayUom ?? feature.unitOfMeasurement,
+   * });
+   * ```
    *
    * @returns A promise that resolves when the requirement has been updated
+   * @throws {ConfiguratorHttpError} With status 409 and `errorCode`
+   * `unit-system.display-unit.changed` in its body when `shown.displayUom` is
+   * no longer the unit the feature is shown in, for instance because the
+   * unit system was switched meanwhile. Nothing is stored and the
+   * configuration is left as it was; reload it and ask for the value again.
    */
   public async updateRequirement(
     featureModelNodeId: string,
     isSelection: boolean,
     value: number,
     ignoreConflicts: boolean = false,
-    includeSearchbarResults: boolean = false
+    includeSearchbarResults: boolean = false,
+    shown?: ShownValue
   ): Promise<void> {
     const result = await this._configuratorContext._put(
       `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}?ignoreConflicts=${ignoreConflicts}&includeSearchbarResults=${includeSearchbarResults}`,
@@ -100,6 +118,8 @@ export class Configuration {
         featureModelNodeId,
         isSelection,
         value,
+        ...(shown !== undefined ? { displayValue: shown.displayValue } : {}),
+        ...(shown?.displayUom !== undefined ? { displayUom: shown.displayUom } : {}),
       }
     );
     this._applyConfigurationObject(await result.json());
@@ -340,6 +360,24 @@ export class Configuration {
       }
     }
   }
+}
+
+/**
+ * A value in the unit a feature is shown in, for `Configuration.updateRequirement`.
+ */
+export interface ShownValue {
+  /**
+   * The value in the feature's `displayUom`. Where the feature carries no display fields, it is
+   * taken as the value in the stored unit.
+   */
+  displayValue: number;
+  /**
+   * The unit `displayValue` was entered against: the feature's `displayUom`, or its
+   * `unitOfMeasurement` where it carries no display fields. When given, the API refuses the update
+   * with 409 `unit-system.display-unit.changed` if the feature is no longer shown in this unit.
+   * When left out, the unit is not checked.
+   */
+  displayUom?: string;
 }
 
 export interface ConfigurationRequirement {
