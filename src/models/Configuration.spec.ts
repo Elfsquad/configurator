@@ -320,6 +320,102 @@ describe("configuration", () => {
     expect(updated).not.toHaveBeenCalled();
   });
 
+  describe("changeUnitSystem in a linked tree", () => {
+    const link = (parent: string, child: string) => ({
+      configurationId: parent,
+      linkedConfigurationId: child,
+    });
+    let requests: string[];
+    let unitSystemOnServer: number;
+    let failingOpen: string | null;
+
+    function answer(id: string) {
+      const links: { [id: string]: object[] } = {
+        root: [link("root", "child")],
+        child: [link("child", "grandchild")],
+        grandchild: [],
+        other: [],
+      };
+      return {
+        id,
+        linkedConfigurationModels: [],
+        linkedConfigurations: links[id],
+        unitSystem: unitSystemOnServer,
+        canSwitchUnitSystem: true,
+      };
+    }
+
+    beforeEach(() => {
+      requests = [];
+      unitSystemOnServer = UnitSystem.Metric;
+      failingOpen = null;
+      fetchMock.mockResponse(async (req: Request) => {
+        requests.push(`${req.method} ${req.url.replace(API_URL, "")}`);
+        const opened = /\/open\/([^?]+)/.exec(req.url);
+        if (opened) {
+          if (opened[1] === failingOpen) return { status: 500, body: "" };
+          return JSON.stringify(answer(opened[1]));
+        }
+        const switched = /configurator\/([^/]+)\/changeunitsystem/.exec(req.url)!;
+        unitSystemOnServer = Number(await req.text());
+        return JSON.stringify(answer(switched[1]));
+      });
+    });
+
+    async function openAll() {
+      const [root, child, grandchild, other] = await Promise.all(
+        ["root", "child", "grandchild", "other"].map((id) =>
+          configuratorContext.openConfiguration(id)
+        )
+      );
+      requests = [];
+      return { root, child, grandchild, other };
+    }
+
+    it("should refresh the other open configurations of the tree and notify listeners", async () => {
+      const { root, child, grandchild, other } = await openAll();
+      const updated: Configuration[] = [];
+      configuratorContext.onUpdate((evt) => updated.push(evt.detail));
+
+      await child.changeUnitSystem(UnitSystem.Imperial, true);
+
+      expect(requests).toEqual([
+        "PUT /configurator/3/configurator/child/changeunitsystem?includeSearchbarResults=true",
+        "GET /configurator/3/configurator/open/root?includeSearchbarResults=true",
+        "GET /configurator/3/configurator/open/grandchild?includeSearchbarResults=true",
+      ]);
+      expect(root.unitSystem).toBe(UnitSystem.Imperial);
+      expect(child.unitSystem).toBe(UnitSystem.Imperial);
+      expect(grandchild.unitSystem).toBe(UnitSystem.Imperial);
+      expect(other.unitSystem).toBe(UnitSystem.Metric);
+      expect(updated).toEqual([child, root, grandchild]);
+    });
+
+    it("should leave configurations of other trees alone", async () => {
+      const { root, other } = await openAll();
+
+      await other.changeUnitSystem(UnitSystem.Imperial);
+
+      expect(requests).toEqual([
+        "PUT /configurator/3/configurator/other/changeunitsystem?includeSearchbarResults=false",
+      ]);
+      expect(root.unitSystem).toBe(UnitSystem.Metric);
+    });
+
+    it("should reject when a refresh fails, after refreshing the rest", async () => {
+      const { root, child, grandchild } = await openAll();
+      failingOpen = "root";
+
+      const error = await child.changeUnitSystem(UnitSystem.Imperial).catch((e) => e);
+
+      expect(error).toBeInstanceOf(ConfiguratorHttpError);
+      expect(error.status).toBe(500);
+      expect(child.unitSystem).toBe(UnitSystem.Imperial);
+      expect(grandchild.unitSystem).toBe(UnitSystem.Imperial);
+      expect(root.unitSystem).toBe(UnitSystem.Metric);
+    });
+  });
+
   it("should call correct endpoint for getStepImage", async () => {
     const configuration = await createTestConfiguration();
 

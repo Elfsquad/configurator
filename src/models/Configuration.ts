@@ -280,7 +280,9 @@ export class Configuration {
    * Switches the unit system this configuration shows its values in, and re-solves it so the
    * display fields follow. Stored values, prices, totals and requirements do not change. A
    * configuration in a linked tree switches the whole tree, since every configuration in it shows
-   * the system of its root.
+   * the system of its root. The other configurations of that tree open in this context are
+   * reloaded and raise `onConfigurationUpdated` too, found through the `linkedConfigurations` of the
+   * open configurations; a configuration of the tree with no open parent or child is not found.
    *
    * @example
    * ```typescript
@@ -295,7 +297,9 @@ export class Configuration {
    * @returns A promise that resolves when the unit system has been changed
    * @throws {ConfiguratorHttpError} When the API refuses the switch: 422 with `errorCode`
    * `unit-system.switch.off` in its body while the tenant does not use both systems, 400 for a value
-   * other than Metric or Imperial. The configuration is left as it was.
+   * other than Metric or Imperial. The configuration is left as it was. When the switch succeeds
+   * but reloading another open configuration of the tree fails, the promise rejects with that
+   * error after the rest have been reloaded; switching again to the same system is safe.
    */
   public async changeUnitSystem(
     unitSystem: UnitSystem,
@@ -304,6 +308,45 @@ export class Configuration {
     const result = await this._configuratorContext._put(
       `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}/changeunitsystem?includeSearchbarResults=${includeSearchbarResults}`,
       unitSystem
+    );
+    this._applyConfigurationObject(await result.json());
+    await this._configuratorContext._updateConfiguration(this);
+
+    const reloads = await Promise.allSettled(
+      this._openConfigurationsOfTree().map((configuration) =>
+        configuration._reload(includeSearchbarResults)
+      )
+    );
+    const failed = reloads.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
+  private _openConfigurationsOfTree(): Configuration[] {
+    const open = this._configuratorContext.configurations;
+    const ids = new Set([this.id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const configuration of open) {
+        const related = [
+          configuration.id,
+          ...(configuration.linkedConfigurations ?? []).map((l) => l.linkedConfigurationId),
+        ];
+        if (!related.some((id) => ids.has(id))) continue;
+        for (const id of related) {
+          if (!ids.has(id)) {
+            ids.add(id);
+            grew = true;
+          }
+        }
+      }
+    }
+    return open.filter((configuration) => configuration !== this && ids.has(configuration.id));
+  }
+
+  private async _reload(includeSearchbarResults: boolean): Promise<void> {
+    const result = await this._configuratorContext._get(
+      `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/open/${this.id}?includeSearchbarResults=${includeSearchbarResults}`
     );
     this._applyConfigurationObject(await result.json());
     await this._configuratorContext._updateConfiguration(this);
