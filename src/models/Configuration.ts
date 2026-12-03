@@ -47,13 +47,16 @@ export class Configuration {
   enforceMandatoriesPerStep: boolean;
   /**
    * The unit system the display fields of this configuration's features and conflicts are in.
-   * Present only while the tenant uses both metric and imperial; otherwise absent, and no feature
-   * carries display fields. Every configuration in a linked tree shows the system of its root.
+   * The API sends it only while the tenant uses both metric and imperial. Every configuration in a
+   * linked tree shows the system of its root. A later answer without it does not clear it, so if
+   * the tenant turns the setting off during a session it can keep the value of an earlier answer;
+   * the features then carry no display fields, and those are what to go by.
    */
   unitSystem?: UnitSystem | null;
   /**
-   * True whenever `unitSystem` is present, so the configuration can be switched with
-   * `changeUnitSystem`; otherwise absent.
+   * Sent as true together with `unitSystem`, when the configuration can be switched with
+   * `changeUnitSystem`. Like `unitSystem`, a later answer without it does not clear it, so a switch
+   * can still be refused with 422 `unit-system.switch.off`.
    */
   canSwitchUnitSystem?: boolean | null;
 
@@ -86,7 +89,9 @@ export class Configuration {
    * results in the display type searchbar.
    * @param shown The value as the user entered it in the unit the feature
    * is shown in. Sent beside `value`; the API then converts `displayValue`
-   * to the stored unit and ignores `value`. See {@link ShownValue}.
+   * to the stored unit and ignores `value`. Always set `shown.displayUom`, so
+   * a value entered against a unit the feature is no longer shown in is
+   * refused instead of read in the new unit. See {@link ShownValue}.
    *
    * @example
    * ```typescript
@@ -423,7 +428,9 @@ export interface ShownValue {
    * The unit `displayValue` was entered against: the feature's `displayUom`, or its
    * `unitOfMeasurement` where it carries no display fields. When given, the API refuses the update
    * with 409 `unit-system.display-unit.changed` if the feature is no longer shown in this unit.
-   * When left out, the unit is not checked.
+   * When left out, the unit is not checked and `displayValue` is read in whatever unit the feature
+   * is shown in by then, so a value entered before a unit-system switch is stored wrongly (600 typed
+   * against mm, read as inches, stores 15,240 mm). Always set it.
    */
   displayUom?: string;
 }

@@ -64,7 +64,7 @@ configuratorContext.getConfigurationModels().then((models) => {
 ```
 
 ## Unit systems
-When a tenant uses both metric and imperial, a configuration carries `unitSystem` (`UnitSystem.Metric` or `UnitSystem.Imperial`) and `canSwitchUnitSystem`. Without that setting both are absent, and so is every field below.
+When a tenant uses both metric and imperial, the API sends `unitSystem` (`UnitSystem.Metric` or `UnitSystem.Imperial`) and `canSwitchUnitSystem` on a configuration. Without that setting it sends neither, nor any field below. A `Configuration` keeps a field that a later answer leaves out, so if the setting is turned off during a session, `unitSystem` and `canSwitchUnitSystem` can stay from an earlier answer; the display fields on the features, which are replaced with every answer, are what to go by.
 
 A feature whose stored unit converts into the configuration's system carries display fields beside its stored ones: `displayValue`, `displayMin`, `displayMax`, `displayStep`, `displayCalculatedMinimumValue`, `displayCalculatedMaximumValue`, `displayUom`, `unitSystem`, and the unit price per shown unit `displayUnitPrice`, `displayUnitPriceExclVat` (a number) and `displayUnitPriceInclVat`. A conflict on such a feature carries `displayRequestedValue` and `displayActualValue`.
 
@@ -90,4 +90,6 @@ await configuration.updateRequirement(feature.id, true, feature.value, false, fa
 });
 ```
 
-`changeUnitSystem` rejects with a `ConfiguratorHttpError` (422, `errorCode` `unit-system.switch.off`) when the tenant does not use both systems. An update with a `displayUom` the feature is no longer shown in, for instance after the unit system was switched elsewhere, rejects with 409 and `errorCode` `unit-system.display-unit.changed` and stores nothing: reload the configuration and ask for the value again.
+Switching one configuration of a linked tree switches the whole tree. `changeUnitSystem` also reloads the other configurations of that tree you have open in the same `ConfiguratorContext`, found through the `linkedConfigurations` of the open ones, and raises `onConfigurationUpdated` for each. It rejects with a `ConfiguratorHttpError` (422, `errorCode` `unit-system.switch.off`) when the tenant does not use both systems.
+
+Always send `displayUom` with `displayValue`. An update with a `displayUom` the feature is no longer shown in, for instance after the unit system was switched elsewhere, rejects with 409 and `errorCode` `unit-system.display-unit.changed` and stores nothing: reload the configuration and ask for the value again. Without `displayUom` the unit is not checked, and a value typed before a switch is read in the new unit: 600 typed against millimetres is read as 600 inches and stored as 15,240 mm.
