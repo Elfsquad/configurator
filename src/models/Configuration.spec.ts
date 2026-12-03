@@ -150,6 +150,8 @@ describe("configuration", () => {
   it("should reject an update whose display unit changed and keep the configuration as it was", async () => {
     mockNextFetchResponse({ id: "test-id", totalPrice: 123 });
     const configuration = await configuratorContext.newConfiguration("test");
+    const updated = jest.fn();
+    configuratorContext.addEventListener("onConfigurationUpdated", updated);
 
     mockNextFetchErrorResponse(409, { errorCode: "unit-system.display-unit.changed" });
     const error = await configuration
@@ -163,6 +165,7 @@ describe("configuration", () => {
     expect(error.status).toBe(409);
     expect(error.body.errorCode).toBe("unit-system.display-unit.changed");
     expect(configuration.totalPrice).toBe(123);
+    expect(updated).not.toHaveBeenCalled();
   });
 
   it("should call correct endpoint for updateText", async () => {
@@ -316,6 +319,22 @@ describe("configuration", () => {
     expect(error).toBeInstanceOf(ConfiguratorHttpError);
     expect(error.status).toBe(422);
     expect(error.body).toEqual({ errorCode: "unit-system.switch.off" });
+    expect(configuration.unitSystem).toBe(UnitSystem.Metric);
+    expect(updated).not.toHaveBeenCalled();
+  });
+
+  it("should reject a changeUnitSystem the API finds invalid and keep the configuration as it was", async () => {
+    mockNextFetchResponse({ id: "test-id", unitSystem: 1, canSwitchUnitSystem: true });
+    const configuration = await configuratorContext.newConfiguration("test");
+    const updated = jest.fn();
+    configuratorContext.addEventListener("onConfigurationUpdated", updated);
+
+    mockNextFetchErrorResponse(400, { errorCode: "unit-system.value.unsupported" });
+    const error = await configuration.changeUnitSystem(3 as UnitSystem).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConfiguratorHttpError);
+    expect(error.status).toBe(400);
+    expect(error.body).toEqual({ errorCode: "unit-system.value.unsupported" });
     expect(configuration.unitSystem).toBe(UnitSystem.Metric);
     expect(updated).not.toHaveBeenCalled();
   });
