@@ -290,14 +290,19 @@ export class Configuration {
    * ```
    *
    * @param unitSystem The unit system to show the configuration in
+   * @param includeSearchbarResults If true, the API will include
+   * results in the display type searchbar.
    * @returns A promise that resolves when the unit system has been changed
    * @throws {ConfiguratorHttpError} When the API refuses the switch: 422 with `errorCode`
    * `unit-system.switch.off` in its body while the tenant does not use both systems, 400 for a value
    * other than Metric or Imperial. The configuration is left as it was.
    */
-  public async changeUnitSystem(unitSystem: UnitSystem): Promise<void> {
+  public async changeUnitSystem(
+    unitSystem: UnitSystem,
+    includeSearchbarResults: boolean = false
+  ): Promise<void> {
     const result = await this._configuratorContext._put(
-      `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}/changeunitsystem`,
+      `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}/changeunitsystem?includeSearchbarResults=${includeSearchbarResults}`,
       unitSystem
     );
     this._applyConfigurationObject(await result.json());

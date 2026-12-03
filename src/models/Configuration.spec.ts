@@ -274,9 +274,22 @@ describe("configuration", () => {
     mockNextFetchResponse({ id: "test-id" });
     await configuration.changeUnitSystem(UnitSystem.Imperial);
 
-    expect(lastRequest.url).toBe(`${API_URL}/configurator/3/configurator/test-id/changeunitsystem`);
+    expect(lastRequest.url).toBe(
+      `${API_URL}/configurator/3/configurator/test-id/changeunitsystem?includeSearchbarResults=false`
+    );
     expect(lastRequest.method).toBe("PUT");
     expect(await lastRequest.text()).toBe("2");
+  });
+
+  it("should ask for searchbar results on changeUnitSystem only when requested", async () => {
+    const configuration = await createTestConfiguration();
+
+    mockNextFetchResponse({ id: "test-id" });
+    await configuration.changeUnitSystem(UnitSystem.Imperial, true);
+
+    expect(lastRequest.url).toBe(
+      `${API_URL}/configurator/3/configurator/test-id/changeunitsystem?includeSearchbarResults=true`
+    );
   });
 
   it("should apply the answer and notify listeners after changeUnitSystem", async () => {
