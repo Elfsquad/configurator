@@ -1,7 +1,8 @@
 import "jest";
 import fetchMock from "jest-fetch-mock";
 import { ConfiguratorContext } from "../configurator/ConfiguratorContext";
-import { Configuration } from "./Configuration";
+import { ConfiguratorHttpError } from "../configurator/ConfiguratorHttpError";
+import { Configuration, UnitSystem } from "./Configuration";
 
 describe("configuration", () => {
   const API_URL = `http://example.com`;
@@ -12,6 +13,17 @@ describe("configuration", () => {
     fetchMock.mockResponseOnce(async (req: Request) => {
       lastRequest = req;
       return typeof body === "string" ? body : JSON.stringify(body);
+    });
+  }
+
+  function mockNextFetchErrorResponse(status: number, body: unknown) {
+    fetchMock.mockResponseOnce(async (req: Request) => {
+      lastRequest = req;
+      return {
+        body: JSON.stringify(body),
+        status,
+        headers: { "Content-Type": "application/json" },
+      };
     });
   }
 
@@ -189,6 +201,45 @@ describe("configuration", () => {
 
     expect(lastRequest.url).toBe(`${API_URL}/configurator/3/configurator/test-id/changeLanguage`);
     expect(lastRequest.method).toBe("PUT");
+  });
+
+  it("should call correct endpoint for changeUnitSystem with the system as the body", async () => {
+    const configuration = await createTestConfiguration();
+
+    mockNextFetchResponse({ id: "test-id" });
+    await configuration.changeUnitSystem(UnitSystem.Imperial);
+
+    expect(lastRequest.url).toBe(`${API_URL}/configurator/3/configurator/test-id/changeunitsystem`);
+    expect(lastRequest.method).toBe("PUT");
+    expect(await lastRequest.text()).toBe("2");
+  });
+
+  it("should apply the answer and notify listeners after changeUnitSystem", async () => {
+    const configuration = await createTestConfiguration();
+    const updated = jest.fn();
+    configuratorContext.addEventListener("onConfigurationUpdated", updated);
+
+    mockNextFetchResponse({ id: "test-id", unitSystem: 2, canSwitchUnitSystem: true });
+    await configuration.changeUnitSystem(UnitSystem.Imperial);
+
+    expect(configuration.unitSystem).toBe(UnitSystem.Imperial);
+    expect(updated).toHaveBeenCalledTimes(1);
+  });
+
+  it("should reject a refused changeUnitSystem and keep the configuration as it was", async () => {
+    mockNextFetchResponse({ id: "test-id", unitSystem: 1, canSwitchUnitSystem: true });
+    const configuration = await configuratorContext.newConfiguration("test");
+    const updated = jest.fn();
+    configuratorContext.addEventListener("onConfigurationUpdated", updated);
+
+    mockNextFetchErrorResponse(422, { errorCode: "unit-system.switch.off" });
+    const error = await configuration.changeUnitSystem(UnitSystem.Imperial).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConfiguratorHttpError);
+    expect(error.status).toBe(422);
+    expect(error.body).toEqual({ errorCode: "unit-system.switch.off" });
+    expect(configuration.unitSystem).toBe(UnitSystem.Metric);
+    expect(updated).not.toHaveBeenCalled();
   });
 
   it("should call correct endpoint for getStepImage", async () => {

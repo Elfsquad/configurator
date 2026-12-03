@@ -257,6 +257,34 @@ export class Configuration {
   }
 
   /**
+   * Switches the unit system this configuration shows its values in, and re-solves it so the
+   * display fields follow. Stored values, prices, totals and requirements do not change. A
+   * configuration in a linked tree switches the whole tree, since every configuration in it shows
+   * the system of its root.
+   *
+   * @example
+   * ```typescript
+   * if (configuration.canSwitchUnitSystem) {
+   *   await configuration.changeUnitSystem(UnitSystem.Imperial);
+   * }
+   * ```
+   *
+   * @param unitSystem The unit system to show the configuration in
+   * @returns A promise that resolves when the unit system has been changed
+   * @throws {ConfiguratorHttpError} When the API refuses the switch: 422 with `errorCode`
+   * `unit-system.switch.off` in its body while the tenant does not use both systems, 400 for a value
+   * other than Metric or Imperial. The configuration is left as it was.
+   */
+  public async changeUnitSystem(unitSystem: UnitSystem): Promise<void> {
+    const result = await this._configuratorContext._put(
+      `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}/changeunitsystem`,
+      unitSystem
+    );
+    this._applyConfigurationObject(await result.json());
+    await this._configuratorContext._updateConfiguration(this);
+  }
+
+  /**
    * Retrieves a rendered image of a step in this configuration.
    *
    * @example
