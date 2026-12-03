@@ -5,7 +5,7 @@ export class ConfiguratorHttpError extends Error {
 
   constructor(status: number, statusText: string, body?: unknown) {
     super(`HTTP ${status}: ${statusText}`);
-    this.name = 'ConfiguratorHttpError';
+    this.name = "ConfiguratorHttpError";
     this.status = status;
     this.statusText = statusText;
     this.body = body;
