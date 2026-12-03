@@ -45,6 +45,17 @@ export class Configuration {
   linkedConfigurations: LinkedConfiguration[];
   requirements: ConfigurationRequirement[];
   enforceMandatoriesPerStep: boolean;
+  /**
+   * The unit system the display fields of this configuration's features and conflicts are in.
+   * Present only while the tenant uses both metric and imperial; otherwise absent, and no feature
+   * carries display fields. Every configuration in a linked tree shows the system of its root.
+   */
+  unitSystem?: UnitSystem | null;
+  /**
+   * True whenever `unitSystem` is present, so the configuration can be switched with
+   * `changeUnitSystem`; otherwise absent.
+   */
+  canSwitchUnitSystem?: boolean | null;
 
   private _configuratorContext: ConfiguratorContext;
 
@@ -461,7 +472,53 @@ export interface ConfigurationFeature {
   stepValue: number;
   reference?: string;
   customProperties: CustomProperties;
+  /**
+   * The value to show, in `displayUom`. The display fields below are present only on a feature whose
+   * stored unit converts into the configuration's `unitSystem`. Every other field on this feature,
+   * such as `value`, `minValue`, `maxValue`, `stepValue`, `unitOfMeasurement` and the prices, stays in
+   * the stored unit.
+   */
+  displayValue?: number;
+  /** The minimum to show, in `displayUom`. Absent where the feature has no minimum. */
+  displayMin?: number;
+  /** The maximum to show, in `displayUom`. Absent where the feature has no maximum. */
+  displayMax?: number;
+  /** The step to show, in `displayUom`. */
+  displayStep?: number;
+  /** The calculated minimum to show, in `displayUom`. */
+  displayCalculatedMinimumValue?: number;
+  /** The calculated maximum to show, in `displayUom`. */
+  displayCalculatedMaximumValue?: number;
+  /** The unit the display fields are in, as text in the configuration's language. */
+  displayUom?: string;
+  /** The unit system the display fields are in; present only on a feature that carries them. */
+  unitSystem?: UnitSystem;
+  /**
+   * The unit price excl. VAT per shown unit (`displayUom`), formatted like `unitPrice`. Totals are
+   * never converted: a shown quantity times a shown unit price can differ from `totalPrice` by
+   * rounding, and the total is the figure that holds. Absent across a unit with an offset, such as
+   * degrees Celsius, where the stored `unitPrice` is the price to show. Where the caller may not see
+   * prices, it is withheld as `unitPrice` is.
+   */
+  displayUnitPrice?: string;
+  /**
+   * The unit price excl. VAT per shown unit, as a number at full precision. The API sends this one as
+   * a number and the other two display unit prices as formatted text.
+   */
+  displayUnitPriceExclVat?: number;
+  /** The unit price incl. VAT per shown unit, formatted like `unitPriceInclVat`. */
+  displayUnitPriceInclVat?: string;
 }
+
+/**
+ * The measurement system a configuration shows its values in.
+ */
+export const UnitSystem = {
+  Metric: 1,
+  Imperial: 2,
+} as const;
+
+export type UnitSystem = (typeof UnitSystem)[keyof typeof UnitSystem];
 
 export const FeatureType = {
   Feature: 0,
@@ -511,6 +568,10 @@ export interface ConfigurationConflict {
   type: ConflictType;
   requestedValue: number;
   actualValue: number;
+  /** `requestedValue` in the feature's `displayUom`; present exactly when the feature has `displayValue`. */
+  displayRequestedValue?: number;
+  /** `actualValue` in the feature's `displayUom`; present exactly when the feature has `displayValue`. */
+  displayActualValue?: number;
 }
 
 export const ConflictType = {
