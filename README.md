@@ -5,6 +5,19 @@ The Elfsquad Configurator Library allows you to easily interact with the [Config
 ## Documentation
 Documentation can be found on https://docs.elfsquad.io/docs/configurator/libraries/elfsquad-configurator-library
 
+## Viewer-only nodes
+A model can mark a hidden node as "still send to the 3D viewer". Those nodes are left out of the
+configuration unless you opt in with `includeViewerOnlyNodes: true`. The library then sends the
+`x-elf-viewer-only-nodes: true` header on every request, and each such node has `viewerOnly: true`.
+Remove those nodes from your own UI and pass the full configuration to the viewer.
+
+```javascript
+const configuratorContext = new ConfiguratorContext({
+    tenantId: TENANT_ID,
+    includeViewerOnlyNodes: true
+});
+```
+
 ## Examples
 ```javascript
 const TENANT_ID = 'ff0a9727-ced1-4b99-9f8a-2087a1f79ba4';

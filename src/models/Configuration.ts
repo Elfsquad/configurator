@@ -461,6 +461,11 @@ export interface ConfigurationFeature {
   stepValue: number;
   reference?: string;
   customProperties: CustomProperties;
+  /**
+   * True for a node that is hidden in the UI and only sent for the 3D
+   * viewer. Present only when the context sets `includeViewerOnlyNodes`.
+   */
+  viewerOnly?: boolean;
 }
 
 export const FeatureType = {
