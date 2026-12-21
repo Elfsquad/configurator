@@ -70,6 +70,18 @@ export interface IConfiguratorOptions {
    * itself.
    */
   additionalHeaders?: (() => Record<string, string> | Promise<Record<string, string>>) | undefined;
+
+  /**
+   * Ask the configurator to also return the nodes that are hidden in
+   * the UI but that a model sends on for the 3D viewer. Sends the
+   * `x-elf-viewer-only-nodes: true` header on every request.
+   *
+   * Those nodes come back with `viewerOnly: true`. Remove them from
+   * your own UI before you render, and hand the complete configuration
+   * to the viewer. Without this option the response never contains
+   * them. The default is false.
+   */
+  includeViewerOnlyNodes?: boolean | undefined;
 }
 
 export type AuthenticationMethod = (typeof AuthenticationMethod)[keyof typeof AuthenticationMethod];

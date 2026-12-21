@@ -442,6 +442,10 @@ export class ConfiguratorContext extends EventTarget {
       );
     }
 
+    if (this.options.includeViewerOnlyNodes) {
+      input.headers.set("x-elf-viewer-only-nodes", "true");
+    }
+
     const additionalHeaders = await this.options.additionalHeaders?.();
     for (const [name, value] of Object.entries(additionalHeaders ?? {})) {
       input.headers.set(name, value);

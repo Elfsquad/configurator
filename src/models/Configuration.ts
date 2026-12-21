@@ -594,6 +594,11 @@ export interface ConfigurationFeature {
   reference?: string;
   customProperties: CustomProperties;
   /**
+   * True for a node that is hidden in the UI and only sent for the 3D
+   * viewer. Present only when the context sets `includeViewerOnlyNodes`.
+   */
+  viewerOnly?: boolean;
+  /**
    * The value to show, in `displayUom`. The display fields below are present only on a feature whose
    * stored unit converts into the configuration's `unitSystem`. Every other field on this feature,
    * such as `value`, `minValue`, `maxValue`, `stepValue`, `unitOfMeasurement` and the prices, stays in

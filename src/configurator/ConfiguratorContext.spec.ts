@@ -326,6 +326,53 @@ describe("ConfiguratorContext", () => {
     });
   });
 
+  describe("includeViewerOnlyNodes", () => {
+    it("should send the viewer-only header on every request", async () => {
+      const ctx = new ConfiguratorContext({
+        apiUrl: API_URL,
+        tenantId: "<TENANT_ID>",
+        includeViewerOnlyNodes: true,
+      });
+
+      mockNextFetchResponse({});
+      await ctx.getSettings();
+      expect(lastRequest.headers.get("x-elf-viewer-only-nodes")).toBe("true");
+
+      mockNextFetchResponse({ id: "test" });
+      await ctx.openConfiguration("test");
+      expect(lastRequest.headers.get("x-elf-viewer-only-nodes")).toBe("true");
+    });
+
+    it("should not send the header by default or when false", async () => {
+      mockNextFetchResponse({});
+      await configuratorContext.getSettings();
+      expect(lastRequest.headers.get("x-elf-viewer-only-nodes")).toBeNull();
+
+      const ctx = new ConfiguratorContext({
+        apiUrl: API_URL,
+        tenantId: "<TENANT_ID>",
+        includeViewerOnlyNodes: false,
+      });
+      mockNextFetchResponse({});
+      await ctx.getSettings();
+      expect(lastRequest.headers.get("x-elf-viewer-only-nodes")).toBeNull();
+    });
+
+    it("should let additionalHeaders override it", async () => {
+      const ctx = new ConfiguratorContext({
+        apiUrl: API_URL,
+        tenantId: "<TENANT_ID>",
+        includeViewerOnlyNodes: true,
+        additionalHeaders: () => ({ "x-elf-viewer-only-nodes": "false" }),
+      });
+
+      mockNextFetchResponse({});
+      await ctx.getSettings();
+
+      expect(lastRequest.headers.get("x-elf-viewer-only-nodes")).toBe("false");
+    });
+  });
+
   describe("HTTP error handling", () => {
     it("should throw ConfiguratorHttpError on non-ok response with JSON body", async () => {
       mockNextFetchErrorResponse(401, JSON.stringify({ error: "Unauthorized" }));
