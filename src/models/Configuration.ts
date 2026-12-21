@@ -45,6 +45,20 @@ export class Configuration {
   linkedConfigurations: LinkedConfiguration[];
   requirements: ConfigurationRequirement[];
   enforceMandatoriesPerStep: boolean;
+  /**
+   * The unit system the display fields of this configuration's features and conflicts are in.
+   * The API sends it only while the tenant uses both metric and imperial. Every configuration in a
+   * linked tree shows the system of its root. A later answer without it does not clear it, so if
+   * the tenant turns the setting off during a session it can keep the value of an earlier answer;
+   * the features then carry no display fields, and those are what to go by.
+   */
+  unitSystem?: UnitSystem | null;
+  /**
+   * Sent as true together with `unitSystem`, when the configuration can be switched with
+   * `changeUnitSystem`. Like `unitSystem`, a later answer without it does not clear it, so a switch
+   * can still be refused with 422 `unit-system.switch.off`.
+   */
+  canSwitchUnitSystem?: boolean | null;
 
   private _configuratorContext: ConfiguratorContext;
 
@@ -73,15 +87,35 @@ export class Configuration {
    * resolve conflicts.
    * @param includeSearchbarResults If true, the API will include
    * results in the display type searchbar.
+   * @param shown The value as the user entered it in the unit the feature
+   * is shown in. Sent beside `value`; the API then converts `displayValue`
+   * to the stored unit and ignores `value`. Always set `shown.displayUom`, so
+   * a value entered against a unit the feature is no longer shown in is
+   * refused instead of read in the new unit. See {@link ShownValue}.
+   *
+   * @example
+   * ```typescript
+   * // The feature stores millimetres and shows inches: 20 in is stored as 508 mm.
+   * await configuration.updateRequirement(feature.id, true, feature.value, false, false, {
+   *   displayValue: 20,
+   *   displayUom: feature.displayUom ?? feature.unitOfMeasurement,
+   * });
+   * ```
    *
    * @returns A promise that resolves when the requirement has been updated
+   * @throws {ConfiguratorHttpError} With status 409 and `errorCode`
+   * `unit-system.display-unit.changed` in its body when `shown.displayUom` is
+   * no longer the unit the feature is shown in, for instance because the
+   * unit system was switched meanwhile. Nothing is stored and the
+   * configuration is left as it was; reload it and ask for the value again.
    */
   public async updateRequirement(
     featureModelNodeId: string,
     isSelection: boolean,
     value: number,
     ignoreConflicts: boolean = false,
-    includeSearchbarResults: boolean = false
+    includeSearchbarResults: boolean = false,
+    shown?: ShownValue
   ): Promise<void> {
     const result = await this._configuratorContext._put(
       `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}?ignoreConflicts=${ignoreConflicts}&includeSearchbarResults=${includeSearchbarResults}`,
@@ -89,6 +123,8 @@ export class Configuration {
         featureModelNodeId,
         isSelection,
         value,
+        ...(shown !== undefined ? { displayValue: shown.displayValue } : {}),
+        ...(shown?.displayUom !== undefined ? { displayUom: shown.displayUom } : {}),
       }
     );
     this._applyConfigurationObject(await result.json());
@@ -246,6 +282,82 @@ export class Configuration {
   }
 
   /**
+   * Switches the unit system this configuration shows its values in, and re-solves it so the
+   * display fields follow. Stored values, prices, totals and requirements do not change. A
+   * configuration in a linked tree switches the whole tree, since every configuration in it shows
+   * the system of its root. The other configurations of that tree open in this context are
+   * reloaded and raise `onConfigurationUpdated` too, found through the `linkedConfigurations` of the
+   * open configurations; a configuration of the tree with no open parent or child is not found.
+   *
+   * @example
+   * ```typescript
+   * if (configuration.canSwitchUnitSystem) {
+   *   await configuration.changeUnitSystem(UnitSystem.Imperial);
+   * }
+   * ```
+   *
+   * @param unitSystem The unit system to show the configuration in
+   * @param includeSearchbarResults If true, the API will include
+   * results in the display type searchbar.
+   * @returns A promise that resolves when the unit system has been changed
+   * @throws {ConfiguratorHttpError} When the API refuses the switch: 422 with `errorCode`
+   * `unit-system.switch.off` in its body while the tenant does not use both systems, 400 for a value
+   * other than Metric or Imperial. The configuration is left as it was. When the switch succeeds
+   * but reloading another open configuration of the tree fails, the promise rejects with that
+   * error after the rest have been reloaded; switching again to the same system is safe.
+   */
+  public async changeUnitSystem(
+    unitSystem: UnitSystem,
+    includeSearchbarResults: boolean = false
+  ): Promise<void> {
+    const result = await this._configuratorContext._put(
+      `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/${this.id}/changeunitsystem?includeSearchbarResults=${includeSearchbarResults}`,
+      unitSystem
+    );
+    this._applyConfigurationObject(await result.json());
+    await this._configuratorContext._updateConfiguration(this);
+
+    const reloads = await Promise.allSettled(
+      this._openConfigurationsOfTree().map((configuration) =>
+        configuration._reload(includeSearchbarResults)
+      )
+    );
+    const failed = reloads.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
+  private _openConfigurationsOfTree(): Configuration[] {
+    const open = this._configuratorContext.configurations;
+    const ids = new Set([this.id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const configuration of open) {
+        const related = [
+          configuration.id,
+          ...(configuration.linkedConfigurations ?? []).map((l) => l.linkedConfigurationId),
+        ];
+        if (!related.some((id) => ids.has(id))) continue;
+        for (const id of related) {
+          if (!ids.has(id)) {
+            ids.add(id);
+            grew = true;
+          }
+        }
+      }
+    }
+    return open.filter((configuration) => configuration !== this && ids.has(configuration.id));
+  }
+
+  private async _reload(includeSearchbarResults: boolean): Promise<void> {
+    const result = await this._configuratorContext._get(
+      `${this._configuratorContext.options.apiUrl}/configurator/3/configurator/open/${this.id}?includeSearchbarResults=${includeSearchbarResults}`
+    );
+    this._applyConfigurationObject(await result.json());
+    await this._configuratorContext._updateConfiguration(this);
+  }
+
+  /**
    * Retrieves a rendered image of a step in this configuration.
    *
    * @example
@@ -301,6 +413,26 @@ export class Configuration {
       }
     }
   }
+}
+
+/**
+ * A value in the unit a feature is shown in, for `Configuration.updateRequirement`.
+ */
+export interface ShownValue {
+  /**
+   * The value in the feature's `displayUom`. Where the feature carries no display fields, it is
+   * taken as the value in the stored unit.
+   */
+  displayValue: number;
+  /**
+   * The unit `displayValue` was entered against: the feature's `displayUom`, or its
+   * `unitOfMeasurement` where it carries no display fields. When given, the API refuses the update
+   * with 409 `unit-system.display-unit.changed` if the feature is no longer shown in this unit.
+   * When left out, the unit is not checked and `displayValue` is read in whatever unit the feature
+   * is shown in by then, so a value entered before a unit-system switch is stored wrongly (600 typed
+   * against mm, read as inches, stores 15,240 mm). Always set it.
+   */
+  displayUom?: string;
 }
 
 export interface ConfigurationRequirement {
@@ -461,7 +593,53 @@ export interface ConfigurationFeature {
   stepValue: number;
   reference?: string;
   customProperties: CustomProperties;
+  /**
+   * The value to show, in `displayUom`. The display fields below are present only on a feature whose
+   * stored unit converts into the configuration's `unitSystem`. Every other field on this feature,
+   * such as `value`, `minValue`, `maxValue`, `stepValue`, `unitOfMeasurement` and the prices, stays in
+   * the stored unit.
+   */
+  displayValue?: number;
+  /** The minimum to show, in `displayUom`. Absent where the feature has no minimum. */
+  displayMin?: number;
+  /** The maximum to show, in `displayUom`. Absent where the feature has no maximum. */
+  displayMax?: number;
+  /** The step to show, in `displayUom`. */
+  displayStep?: number;
+  /** The calculated minimum to show, in `displayUom`. */
+  displayCalculatedMinimumValue?: number;
+  /** The calculated maximum to show, in `displayUom`. */
+  displayCalculatedMaximumValue?: number;
+  /** The unit the display fields are in, as text in the configuration's language. */
+  displayUom?: string;
+  /** The unit system the display fields are in; present only on a feature that carries them. */
+  unitSystem?: UnitSystem;
+  /**
+   * The unit price excl. VAT per shown unit (`displayUom`), formatted like `unitPrice`. Totals are
+   * never converted: a shown quantity times a shown unit price can differ from `totalPrice` by
+   * rounding, and the total is the figure that holds. Absent across a unit with an offset, such as
+   * degrees Celsius, where the stored `unitPrice` is the price to show. Where the caller may not see
+   * prices, it is withheld as `unitPrice` is.
+   */
+  displayUnitPrice?: string;
+  /**
+   * The unit price excl. VAT per shown unit, as a number at full precision. The API sends this one as
+   * a number and the other two display unit prices as formatted text.
+   */
+  displayUnitPriceExclVat?: number;
+  /** The unit price incl. VAT per shown unit, formatted like `unitPriceInclVat`. */
+  displayUnitPriceInclVat?: string;
 }
+
+/**
+ * The measurement system a configuration shows its values in.
+ */
+export const UnitSystem = {
+  Metric: 1,
+  Imperial: 2,
+} as const;
+
+export type UnitSystem = (typeof UnitSystem)[keyof typeof UnitSystem];
 
 export const FeatureType = {
   Feature: 0,
@@ -511,6 +689,10 @@ export interface ConfigurationConflict {
   type: ConflictType;
   requestedValue: number;
   actualValue: number;
+  /** `requestedValue` in the feature's `displayUom`; present exactly when the feature has `displayValue`. */
+  displayRequestedValue?: number;
+  /** `actualValue` in the feature's `displayUom`; present exactly when the feature has `displayValue`. */
+  displayActualValue?: number;
 }
 
 export const ConflictType = {
