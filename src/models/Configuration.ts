@@ -24,11 +24,12 @@ export class Configuration {
   attachmentNodes: FeatureModelAttachmentNode[];
   unansweredMandatories: ConfigurationFeature[];
   /**
-   * Nodes that are hidden in the UI and that the model sends on to the 3D viewer, keyed by feature
-   * model node id: `configuration.viewerFeatures?.[nodeId]`. The entries are ordinary features with
-   * the solver's selection and values, and their `features` hold the node's children. They are not
-   * in `root` or `steps`, so they are never options to show. Absent when there is nothing to send.
-   * Each entry of `linkedConfigurations` carries its own.
+   * Nodes that are hidden in the UI and that the model sends on to the 3D viewer, keyed by the
+   * feature's Reference: `configuration.viewerFeatures?.["Frame_Material"]`. A node without a
+   * Reference has no entry. The entries are ordinary features with the solver's selection and
+   * values, and their `features` hold the node's children. They are not in `root` or `steps`, so
+   * they are never options to show. Absent when there is nothing to send. Each entry of
+   * `linkedConfigurations` carries its own.
    */
   viewerFeatures?: Record<string, ConfigurationFeature>;
   basePriceExclVat: string;
@@ -482,9 +483,9 @@ export interface LinkedConfiguration {
   /** Steps of the linked configuration, when the API includes them. */
   steps?: ConfigurationStep[];
   /**
-   * The hidden nodes this linked configuration sends on to the 3D viewer, keyed by node id. See
+   * The hidden nodes this linked configuration sends on to the 3D viewer, keyed by Reference. See
    * {@link Configuration.viewerFeatures}; these are never merged into the root's map, because
-   * instances of one linked model share their node ids.
+   * instances of one linked model share their References.
    */
   viewerFeatures?: Record<string, ConfigurationFeature>;
 }

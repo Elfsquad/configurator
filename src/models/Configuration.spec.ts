@@ -76,9 +76,9 @@ describe("configuration", () => {
   });
 
   it("should drop viewerFeatures that a later answer no longer carries", async () => {
-    mockNextFetchResponse({ id: "test", viewerFeatures: { node: { id: "node" } } });
+    mockNextFetchResponse({ id: "test", viewerFeatures: { Frame_Material: { id: "node" } } });
     const configuration = await configuratorContext.newConfiguration("test");
-    expect(configuration.viewerFeatures?.["node"]?.id).toBe("node");
+    expect(configuration.viewerFeatures?.["Frame_Material"]?.id).toBe("node");
 
     mockNextFetchResponse({ id: "test" });
     await configuration.updateRequirement("test", true, 1);
