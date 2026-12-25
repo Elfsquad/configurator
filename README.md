@@ -5,17 +5,15 @@ The Elfsquad Configurator Library allows you to easily interact with the [Config
 ## Documentation
 Documentation can be found on https://docs.elfsquad.io/docs/configurator/libraries/elfsquad-configurator-library
 
-## Viewer-only nodes
-A model can mark a hidden node as "still send to the 3D viewer". Those nodes are left out of the
-configuration unless you opt in with `includeViewerOnlyNodes: true`. The library then sends the
-`x-elf-viewer-only-nodes: true` header on every request, and each such node has `viewerOnly: true`.
-Remove those nodes from your own UI and pass the full configuration to the viewer.
+## Hidden nodes for the 3D viewer
+A model can mark a hidden node as "still send to the 3D viewer". Such a node is not in `root` or
+`steps`. It is in `viewerFeatures`, keyed by the feature's Reference, on the configuration and on
+each linked configuration for that configuration's own nodes. A node without a Reference has no
+entry. The map is absent when there is nothing to send, and there is nothing to opt in to.
 
 ```javascript
-const configuratorContext = new ConfiguratorContext({
-    tenantId: TENANT_ID,
-    includeViewerOnlyNodes: true
-});
+const material = configuration.viewerFeatures?.["Frame_Material"];
+const selected = material?.features.find((feature) => feature.isSelected);
 ```
 
 ## Examples

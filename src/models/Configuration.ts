@@ -23,6 +23,15 @@ export class Configuration {
   foreignAttachmentNodes: { [foreignNodeId: string]: FeatureModelAttachmentNode[] };
   attachmentNodes: FeatureModelAttachmentNode[];
   unansweredMandatories: ConfigurationFeature[];
+  /**
+   * Nodes that are hidden in the UI and that the model sends on to the 3D viewer, keyed by the
+   * feature's Reference: `configuration.viewerFeatures?.["Frame_Material"]`. A node without a
+   * Reference has no entry. The entries are ordinary features with the solver's selection and
+   * values, and their `features` hold the node's children. They are not in `root` or `steps`, so
+   * they are never options to show. Absent when there is nothing to send. Each entry of
+   * `linkedConfigurations` carries its own.
+   */
+  viewerFeatures?: Record<string, ConfigurationFeature>;
   basePriceExclVat: string;
   additionalPriceExclVat: string;
   totalPriceExclVat: string;
@@ -405,7 +414,9 @@ export class Configuration {
   }
 
   private _applyConfigurationObject(data): void {
+    // The API leaves these out when there are none, so an earlier answer's would otherwise stay.
     if (this.conflicts) delete this.conflicts;
+    delete this.viewerFeatures;
 
     for (const key in data) {
       if (Object.prototype.hasOwnProperty.call(data, key)) {
@@ -471,6 +482,12 @@ export interface LinkedConfiguration {
   imageValues?: { [id: string]: string };
   /** Steps of the linked configuration, when the API includes them. */
   steps?: ConfigurationStep[];
+  /**
+   * The hidden nodes this linked configuration sends on to the 3D viewer, keyed by Reference. See
+   * {@link Configuration.viewerFeatures}; these are never merged into the root's map, because
+   * instances of one linked model share their References.
+   */
+  viewerFeatures?: Record<string, ConfigurationFeature>;
 }
 
 export interface ConfigurationValue {
@@ -593,11 +610,6 @@ export interface ConfigurationFeature {
   stepValue: number;
   reference?: string;
   customProperties: CustomProperties;
-  /**
-   * True for a node that is hidden in the UI and only sent for the 3D
-   * viewer. Present only when the context sets `includeViewerOnlyNodes`.
-   */
-  viewerOnly?: boolean;
   /**
    * The value to show, in `displayUom`. The display fields below are present only on a feature whose
    * stored unit converts into the configuration's `unitSystem`. Every other field on this feature,

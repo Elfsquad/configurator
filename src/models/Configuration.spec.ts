@@ -75,6 +75,16 @@ describe("configuration", () => {
     expect(configuration.totalPrice).toBe(123);
   });
 
+  it("should drop viewerFeatures that a later answer no longer carries", async () => {
+    mockNextFetchResponse({ id: "test", viewerFeatures: { Frame_Material: { id: "node" } } });
+    const configuration = await configuratorContext.newConfiguration("test");
+    expect(configuration.viewerFeatures?.["Frame_Material"]?.id).toBe("node");
+
+    mockNextFetchResponse({ id: "test" });
+    await configuration.updateRequirement("test", true, 1);
+    expect(configuration.viewerFeatures).toBeUndefined();
+  });
+
   it("should remove conflicts after updateRequirement", async () => {
     mockNextFetchResponse({ id: "test" });
     const configuration = await configuratorContext.newConfiguration("test");
