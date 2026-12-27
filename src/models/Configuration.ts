@@ -28,10 +28,10 @@ export class Configuration {
    * feature's Reference: `configuration.viewerFeatures?.["Frame_Material"]`. A node without a
    * Reference has no entry. The entries are ordinary features with the solver's selection and
    * values, and their `features` hold the node's children. They are not in `root` or `steps`, so
-   * they are never options to show. Every price on an entry and on its children is 0; read prices
-   * from `steps`. When several nodes share a Reference, the entry is the first selected one in
-   * model order, else the first. Absent when there is nothing to send, and when the API already
-   * returns hidden nodes as ordinary features (`includeHiddenNodes`, for callers who may see them).
+   * they are never options to show. Every price on an entry and on its children is 0. When
+   * several nodes share a Reference, the entry is the first selected one in model order, else the
+   * first. Absent when there is nothing to send, and when the API already returns hidden nodes as
+   * ordinary features (for example `includeHiddenNodes`, for callers who may see them).
    * Each entry of `linkedConfigurations` carries its own.
    */
   viewerFeatures?: Record<string, ConfigurationFeature>;
