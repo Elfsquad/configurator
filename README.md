@@ -9,7 +9,10 @@ Documentation can be found on https://docs.elfsquad.io/docs/configurator/librari
 A model can mark a hidden node as "still send to the 3D viewer". Such a node is not in `root` or
 `steps`. It is in `viewerFeatures`, keyed by the feature's Reference, on the configuration and on
 each linked configuration for that configuration's own nodes. A node without a Reference has no
-entry. The map is absent when there is nothing to send, and there is nothing to opt in to.
+entry. When several nodes share a Reference, the entry is the first selected one in model order,
+else the first. Every price on an entry and its children is 0. The
+map is absent when there is nothing to send, or when the API already returns hidden nodes as
+ordinary features (for example `includeHiddenNodes`, for callers who may see them). There is nothing to opt in to.
 
 ```javascript
 const material = configuration.viewerFeatures?.["Frame_Material"];

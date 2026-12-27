@@ -28,8 +28,11 @@ export class Configuration {
    * feature's Reference: `configuration.viewerFeatures?.["Frame_Material"]`. A node without a
    * Reference has no entry. The entries are ordinary features with the solver's selection and
    * values, and their `features` hold the node's children. They are not in `root` or `steps`, so
-   * they are never options to show. Absent when there is nothing to send. Each entry of
-   * `linkedConfigurations` carries its own.
+   * they are never options to show. Every price on an entry and on its children is 0. When
+   * several nodes share a Reference, the entry is the first selected one in model order, else the
+   * first. Absent when there is nothing to send, and when the API already returns hidden nodes as
+   * ordinary features (for example `includeHiddenNodes`, for callers who may see them).
+   * Each entry of `linkedConfigurations` carries its own.
    */
   viewerFeatures?: Record<string, ConfigurationFeature>;
   basePriceExclVat: string;
@@ -100,7 +103,7 @@ export class Configuration {
    * is shown in. Sent beside `value`; the API then converts `displayValue`
    * to the stored unit and ignores `value`. Always set `shown.displayUom`, so
    * a value entered against a unit the feature is no longer shown in is
-   * refused instead of read in the new unit. See {@link ShownValue}.
+   * refused instead of read in the new unit. See `ShownValue`.
    *
    * @example
    * ```typescript
@@ -484,7 +487,7 @@ export interface LinkedConfiguration {
   steps?: ConfigurationStep[];
   /**
    * The hidden nodes this linked configuration sends on to the 3D viewer, keyed by Reference. See
-   * {@link Configuration.viewerFeatures}; these are never merged into the root's map, because
+   * `Configuration.viewerFeatures`; these are never merged into the root's map, because
    * instances of one linked model share their References.
    */
   viewerFeatures?: Record<string, ConfigurationFeature>;
