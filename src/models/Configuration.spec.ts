@@ -85,6 +85,21 @@ describe("configuration", () => {
     expect(configuration.viewerFeatures).toBeUndefined();
   });
 
+  it("should keep a linked configuration's viewerFeatures on that link only", async () => {
+    mockNextFetchResponse({
+      id: "test",
+      viewerFeatures: { Frame_Material: { id: "root-node" } },
+      linkedConfigurations: [
+        { linkedConfigurationId: "link", viewerFeatures: { GROUP: { id: "link-node" } } },
+      ],
+    });
+    const configuration = await configuratorContext.newConfiguration("test");
+
+    expect(configuration.linkedConfigurations[0].viewerFeatures?.["GROUP"]?.id).toBe("link-node");
+    expect(configuration.viewerFeatures?.["GROUP"]).toBeUndefined();
+    expect(configuration.viewerFeatures?.["Frame_Material"]?.id).toBe("root-node");
+  });
+
   it("should remove conflicts after updateRequirement", async () => {
     mockNextFetchResponse({ id: "test" });
     const configuration = await configuratorContext.newConfiguration("test");
